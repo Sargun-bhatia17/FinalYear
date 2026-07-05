@@ -21,7 +21,12 @@ env/
 .env/
 
 # AttentionLens generated files
-data/attentionlens.db
+data/attention_lens.db
+data/attention_lens.db-shm
+data/attention_lens.db-wal
+data/port.json
+check.py
+models/
 models/attention_classifier.joblib
 
 # Logs

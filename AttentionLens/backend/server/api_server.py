@@ -265,9 +265,11 @@ def _build_app(service: StatusService) -> FastAPI:
         CORSMiddleware,
         allow_origins=[
             "http://localhost",
-            "http://localhost:1420",   # Tauri default dev port
-            "http://127.0.0.1",
-            "http://127.0.0.1:1420",
+        "http://localhost:1420",
+        "http://localhost:3000",
+        "http://127.0.0.1",
+        "http://127.0.0.1:1420",
+        "http://127.0.0.1:3000",
         ],
         allow_credentials=True,
         allow_methods=["GET"],

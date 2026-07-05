@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 # Module-level constants
 DECAY_LAMBDA = 0.05
 SCROLL_NORMALIZATION_CAP = 800.0
-ID_NORMALIZATION_CAP = 300.0
+ID_NORMALIZATION_CAP = 120.0
 
 DISTANCE_MATRIX = {
     ("Core_Tool", "Core_Tool"): 0.0,

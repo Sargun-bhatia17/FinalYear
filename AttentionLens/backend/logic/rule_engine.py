@@ -266,7 +266,7 @@ class RuleEngine:
         Side-effect: increments pondering_streak_minutes (stateful context tracking).
         """
         # All three conditions must be true simultaneously
-        if fv.core_tool_ratio < 0.6:
+        if fv.core_tool_ratio < 0.3:
             return None
 
         matched_keyword = next((kw for kw in PONDERING_KEYWORDS if kw in title_lower), None)
@@ -359,7 +359,7 @@ class RuleEngine:
 
         # Branch A — user resumed active work in a Core_Tool
         if (most_recent_category == "Core_Tool"
-                and fv.interaction_density * 300 > MIN_ID_FOR_DEEP_WORK):
+                and fv.interaction_density * 120 > MIN_ID_FOR_DEEP_WORK):
             # Scale back to raw estimate: interaction_density * ID_NORMALIZATION_CAP > threshold
             for sid in pending_ids:
                 self._repo.update_session_state(sid, "Deep_Work", 0.1)
