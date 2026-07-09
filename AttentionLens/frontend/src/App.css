@@ -1,9 +1,11 @@
+/* ── App Shell ─────────────────────────────────────────── */
+
 .app-container {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   padding: 1.5rem;
-  max-width: 1300px;
+  max-width: 1400px;
   margin: 0 auto;
 }
 
@@ -13,8 +15,8 @@
   justify-content: space-between;
   align-items: center;
   margin-bottom: 2rem;
-  padding: 1rem 1.5rem !important;
-  border-radius: 14px !important;
+  padding: 1rem 1.5rem;
+  border-radius: 14px;
 }
 
 .brand-section {
@@ -52,9 +54,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background: rgba(0, 245, 160, 0.08);
-  border: 1px solid rgba(0, 245, 160, 0.2);
-  color: var(--color-deep-work);
+  background: rgba(0, 212, 170, 0.08);
+  border: 1px solid rgba(0, 212, 170, 0.2);
+  color: var(--accent-teal);
   padding: 4px 10px;
   border-radius: 20px;
   font-size: 0.75rem;
@@ -62,7 +64,7 @@
 }
 
 .icon-green {
-  color: var(--color-deep-work);
+  color: var(--accent-teal);
 }
 
 .connection-status {
@@ -73,30 +75,26 @@
   border-radius: 20px;
   font-size: 0.75rem;
   font-weight: 500;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--border-default);
   transition: all 0.3s ease;
 }
 
 .connection-status.connected {
-  background: rgba(0, 210, 255, 0.08);
-  border-color: rgba(0, 210, 255, 0.2);
-  color: var(--color-pondering);
+  background: rgba(0, 180, 216, 0.08);
+  border-color: rgba(0, 180, 216, 0.2);
+  color: var(--accent-cyan);
 }
 
 .connection-status.disconnected {
-  background: rgba(255, 0, 127, 0.08);
-  border-color: rgba(255, 0, 127, 0.2);
-  color: var(--color-leisure);
+  background: rgba(255, 77, 109, 0.08);
+  border-color: rgba(255, 77, 109, 0.2);
+  color: var(--accent-rose);
   animation: glowPulse 1.5s infinite alternate;
 }
 
 @keyframes glowPulse {
-  from {
-    box-shadow: 0 0 4px rgba(255, 0, 127, 0.2);
-  }
-  to {
-    box-shadow: 0 0 10px rgba(255, 0, 127, 0.4);
-  }
+  from { box-shadow: 0 0 4px rgba(255, 77, 109, 0.2); }
+  to   { box-shadow: 0 0 10px rgba(255, 77, 109, 0.4); }
 }
 
 .conn-icon {
@@ -104,14 +102,14 @@
 }
 
 @keyframes beacon {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.15); }
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.15); }
   100% { transform: scale(1); }
 }
 
 .settings-button {
   background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--border-default);
   color: var(--text-secondary);
   border-radius: 8px;
   padding: 6px;
@@ -150,7 +148,7 @@
 .app-footer {
   text-align: center;
   padding-top: 1.5rem;
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid var(--border-subtle);
   color: var(--text-muted);
   font-size: 0.75rem;
   flex-shrink: 0;

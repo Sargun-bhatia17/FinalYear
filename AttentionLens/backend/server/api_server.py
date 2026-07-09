@@ -105,6 +105,87 @@ class HealthResponse(BaseModel):
     port:   int
 
 
+class PeakHourEntry(BaseModel):
+    hour:            int
+    quality:         float
+    deep_work_count: int
+
+
+class DailyScoreEntry(BaseModel):
+    date:            str
+    quality:         float
+    deep_work_count: int
+
+
+class ContextSwitchEntry(BaseModel):
+    date:      str
+    total:     int
+    high_cost: int
+
+
+class WeeklyTrend(BaseModel):
+    current_avg_minutes:  float
+    previous_avg_minutes: float
+    percent_change:       float
+    direction:            str
+
+
+class FocusWindow(BaseModel):
+    hour:    int
+    quality: float
+    label:   str
+
+
+class DistractorEntry(BaseModel):
+    process:       str
+    session_count: int
+    avg_risk:      float
+
+
+class InsightTip(BaseModel):
+    icon:  str
+    title: str
+    body:  str
+
+
+class InsightsData(BaseModel):
+    best_focus_window:    FocusWindow | None
+    worst_focus_window:   FocusWindow | None
+    top_distractors:      list[DistractorEntry]
+    focus_streak_minutes: int
+    tips:                 list[InsightTip]
+
+
+class AnalyticsResponse(BaseModel):
+    peak_hours:       list[PeakHourEntry]
+    daily_scores:     list[DailyScoreEntry]
+    context_switches: list[ContextSwitchEntry]
+    weekly_trend:     WeeklyTrend
+    insights:         InsightsData
+
+
+class ProcessBreakdownEntry(BaseModel):
+    process:           str
+    total_minutes:     int
+    deep_work_minutes: int
+    idle_minutes:      int
+    leisure_minutes:   int
+
+
+class LeakedTimeEntry(BaseModel):
+    app:      str
+    minutes:  int
+    category: str
+
+
+class TodayBreakdownResponse(BaseModel):
+    process_breakdown:      list[ProcessBreakdownEntry]
+    total_deep_work_minutes: int
+    total_idle_minutes:      int
+    total_leisure_minutes:   int
+    leaked_time:            list[LeakedTimeEntry]
+
+
 # ── StatusService ──────────────────────────────────────────────────────────────
 
 class StatusService:
@@ -222,6 +303,35 @@ class StatusService:
         """Returns a liveness probe confirming the sidecar is running."""
         return HealthResponse(status="ok", port=self._active_port)
 
+    def get_analytics(self, days: int = 7) -> AnalyticsResponse:
+        """Delegates to the repository analytics aggregation queries."""
+        raw = self._repo.get_analytics_data(days)
+        raw_insights = raw["insights"]
+        return AnalyticsResponse(
+            peak_hours=[PeakHourEntry(**e) for e in raw["peak_hours"]],
+            daily_scores=[DailyScoreEntry(**e) for e in raw["daily_scores"]],
+            context_switches=[ContextSwitchEntry(**e) for e in raw["context_switches"]],
+            weekly_trend=WeeklyTrend(**raw["weekly_trend"]),
+            insights=InsightsData(
+                best_focus_window=FocusWindow(**raw_insights["best_focus_window"]) if raw_insights["best_focus_window"] else None,
+                worst_focus_window=FocusWindow(**raw_insights["worst_focus_window"]) if raw_insights["worst_focus_window"] else None,
+                top_distractors=[DistractorEntry(**d) for d in raw_insights["top_distractors"]],
+                focus_streak_minutes=raw_insights["focus_streak_minutes"],
+                tips=[InsightTip(**t) for t in raw_insights["tips"]],
+            ),
+        )
+
+    def get_today_breakdown(self) -> TodayBreakdownResponse:
+        """Delegates to the repository today-breakdown aggregation query."""
+        raw = self._repo.get_today_breakdown()
+        return TodayBreakdownResponse(
+            process_breakdown=[ProcessBreakdownEntry(**e) for e in raw["process_breakdown"]],
+            total_deep_work_minutes=raw["total_deep_work_minutes"],
+            total_idle_minutes=raw["total_idle_minutes"],
+            total_leisure_minutes=raw["total_leisure_minutes"],
+            leaked_time=[LeakedTimeEntry(**e) for e in raw["leaked_time"]],
+        )
+
     # ── Internal helpers ───────────────────────────────────────────────────────
 
     def _read_metadata(self) -> tuple[int, datetime | None]:
@@ -289,6 +399,14 @@ def _build_app(service: StatusService) -> FastAPI:
     @app.get("/health", response_model=HealthResponse)
     async def health() -> HealthResponse:
         return service.get_health()
+
+    @app.get("/analytics", response_model=AnalyticsResponse)
+    async def analytics(days: int = 7) -> AnalyticsResponse:
+        return service.get_analytics(days)
+
+    @app.get("/today-breakdown", response_model=TodayBreakdownResponse)
+    async def today_breakdown() -> TodayBreakdownResponse:
+        return service.get_today_breakdown()
 
     return app
 

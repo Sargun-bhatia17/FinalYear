@@ -1,84 +1,198 @@
 // src/App.tsx
-// Root component. Wires API hooks to components. No business logic here.
+// Root component. Renders Navbar + routed pages. No business logic here.
 import { useRef } from "react";
-import { Shield } from "lucide-react";
+import { Routes, Route } from "react-router-dom";
+import { Zap } from "lucide-react";
 import { useLiveStatus, useDailySummary, useHealth } from "./api/hooks";
 import { Dashboard } from "./components/Dashboard/Dashboard";
 import { Timeline } from "./components/Timeline/Timeline";
 import { AlertBanner } from "./components/AlertBanner/AlertBanner";
 import { ModelStatus } from "./components/ModelStatus/ModelStatus";
+import { TaskPanel } from "./components/TaskPanel/TaskPanel";
+import { OffTrackPopup } from "./components/OffTrackPopup/OffTrackPopup";
+import { Navbar } from "./components/Navbar/Navbar";
+import { Analytics } from "./pages/Analytics";
+import { Blueprint } from "./components/Blueprint/Blueprint";
+import { useTasks } from "./hooks/useTasks";
+import { useTaskTracker } from "./hooks/useTaskTracker";
+import { HIGH_RISK_THRESHOLD } from "./constants";
 import "./index.css";
+import "./App.css";
 
-export default function App() {
+// ── Home page (existing dashboard) ──────────────────────────────────────────
+
+function Home() {
   const { data: status, isLoading, isError } = useLiveStatus();
   const { data: summary }  = useDailySummary();
   const { data: health }   = useHealth();
 
-  // Track when risk first went above 0.75
+  // ── Task state and operations (custom hook) ──────────────────────────
+  const {
+    tasks,
+    activeTask,
+    addTask,
+    removeTask,
+    toggleComplete,
+    setActiveTask,
+    incrementEarnedMinutes,
+  } = useTasks();
+
+  // ── Task tracking and off-track popup (custom hook) ──────────────────
+  const {
+    taskStatuses,
+    offTrackModal,
+    dismissOffTrack,
+  } = useTaskTracker({
+    status,
+    tasks,
+    activeTask,
+    incrementEarnedMinutes,
+  });
+
+  // ── Track when risk first went above 0.75 (AlertBanner) ───────────────
   const highRiskSince = useRef<number | null>(null);
   const risk = status?.risk_score ?? 0;
-  if (risk >= 0.75 && !highRiskSince.current) highRiskSince.current = Date.now();
-  if (risk < 0.75)                            highRiskSince.current = null;
+  if (risk >= HIGH_RISK_THRESHOLD && !highRiskSince.current) {
+    highRiskSince.current = Date.now();
+  }
+  if (risk < HIGH_RISK_THRESHOLD) {
+    highRiskSince.current = null;
+  }
   const sinceMs = highRiskSince.current ? Date.now() - highRiskSince.current : 0;
 
   if (isError) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center space-y-2">
-          <p className="text-2xl">⏳</p>
-          <p className="text-sm font-medium text-gray-500">Engine Starting…</p>
-          <p className="text-xs text-gray-400">Waiting for AttentionLens sidecar</p>
+      <div style={{
+        minHeight: "60vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}>
+        <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
+          <div style={{
+            width: "40px", height: "40px",
+            border: "2px solid var(--border-default)",
+            borderTopColor: "var(--accent-teal)",
+            borderRadius: "50%",
+            animation: "spin 0.8s linear infinite",
+          }} />
+          <p style={{ fontSize: "0.85rem", fontWeight: 500, color: "var(--text-secondary)" }}>Engine Starting…</p>
+          <p style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Waiting for AttentionLens sidecar</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f5f7] text-gray-900">
-      {/* Header */}
-      <header className="sticky top-0 bg-white/80 backdrop-blur-md border-b border-gray-100 z-10">
-        <div className="max-w-4xl mx-auto px-6 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-lg">🔍</span>
-            <span className="font-semibold text-gray-800 text-sm">AttentionLens</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-gray-500">
-            <Shield size={12} className="text-teal-500" />
-            <span>100% Offline</span>
-          </div>
-        </div>
-      </header>
+    <>
+      {/* Off-track popup */}
+      <OffTrackPopup
+        visible={offTrackModal.visible}
+        taskName={offTrackModal.taskName}
+        minutesLost={offTrackModal.minutesLost}
+        onDismiss={dismissOffTrack}
+      />
 
-      {/* Main */}
-      <main className="max-w-4xl mx-auto px-6 py-6 space-y-4">
+      <main style={{ maxWidth: "1200px", margin: "0 auto", padding: "20px 24px" }}>
         <AlertBanner risk={risk}
           alert={status ? { actionable_prompt: "High attention risk detected.",
             suggested_action: "Consider a short break or switching tasks." } : null}
           sinceMs={sinceMs} />
 
-        <Dashboard status={status} isLoading={isLoading} />
+        {/* Two-column layout */}
+        <div style={{
+          display: "grid",
+          gridTemplateColumns: "1fr 340px",
+          gap: "16px",
+          alignItems: "start",
+        }}>
+          {/* Left column */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            <Dashboard
+              status={status}
+              isLoading={isLoading}
+              activeTaskName={activeTask?.name}
+              activeTaskStatus={activeTask ? taskStatuses[activeTask.id] : undefined}
+              isCountingDeepWork={!!activeTask && status?.current_state === "Deep_Work"}
+            />
+            <Timeline sessions={summary?.sessions ?? []} />
 
-        <Timeline sessions={summary?.sessions ?? []} />
+            {/* Stats row */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+              <ModelStatus health={health} summary={summary} />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <ModelStatus health={health} summary={summary} />
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-4">Today</h2>
-            <div className="grid grid-cols-2 gap-4">
-              {[{ label: "Deep Work", value: `${summary?.deep_work_minutes ?? 0} min`, color: "text-teal-600" },
-                { label: "Idle", value: `${summary?.idle_minutes ?? 0} min`, color: "text-gray-400" }]
-                .map(({ label, value, color }) => (
-                  <div key={label}>
-                    <p className="text-xs text-gray-400 mb-1">{label}</p>
-                    <p className={`text-2xl font-bold ${color}`}>{value}</p>
-                  </div>
-              ))}
+              {/* Today's Summary card */}
+              <div className="glass-card" style={{ padding: "1.5rem", animation: "slideUp 0.4s ease 0.25s both" }}>
+                <h2 style={{
+                  fontSize: "0.7rem", fontWeight: 600, color: "var(--text-muted)",
+                  textTransform: "uppercase", letterSpacing: "1.5px", marginBottom: "1.25rem",
+                  fontFamily: "Outfit, sans-serif",
+                }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                    <Zap size={14} style={{ color: "var(--accent-teal)", filter: "drop-shadow(0 0 4px var(--glow-teal))" }} />
+                    Today
+                  </span>
+                </h2>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+                  {[
+                    { label: "Deep Work", value: `${summary?.deep_work_minutes ?? 0}`, unit: "min", color: "var(--accent-teal)", glow: "var(--glow-teal)" },
+                    { label: "Idle", value: `${summary?.idle_minutes ?? 0}`, unit: "min", color: "var(--text-muted)", glow: "none" },
+                  ].map(({ label, value, unit, color, glow }) => (
+                    <div key={label}>
+                      <p style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginBottom: "6px" }}>{label}</p>
+                      <p style={{
+                        fontSize: "1.8rem", fontWeight: 700,
+                        fontFamily: "Outfit, sans-serif",
+                        color, textShadow: glow !== "none" ? `0 0 20px ${glow}` : undefined,
+                        lineHeight: 1,
+                      }}>
+                        {value}
+                        <span style={{ fontSize: "0.65rem", fontWeight: 400, color: "var(--text-muted)", marginLeft: "4px" }}>{unit}</span>
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
+          </div>
+
+          {/* Right column — Task Panel */}
+          <div style={{ position: "sticky", top: "68px" }}>
+            <TaskPanel
+              tasks={tasks}
+              activeTaskId={activeTask?.id ?? null}
+              taskStatuses={taskStatuses}
+              onAddTask={addTask}
+              onRemoveTask={removeTask}
+              onToggleComplete={toggleComplete}
+              onSetActiveTask={setActiveTask}
+            />
           </div>
         </div>
       </main>
+    </>
+  );
+}
 
-      <footer className="max-w-4xl mx-auto px-6 py-4 text-center text-xs text-gray-400">
+// ── Root App shell ──────────────────────────────────────────────────────────
+
+export default function App() {
+  return (
+    <div style={{ minHeight: "100vh", background: "var(--bg-base)", color: "var(--text-primary)" }}>
+      <Navbar />
+
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/analytics" element={<Analytics />} />
+        <Route path="/blueprint" element={<Blueprint />} />
+      </Routes>
+
+      <footer style={{
+        maxWidth: "1200px", margin: "0 auto",
+        padding: "20px 24px", textAlign: "center",
+        fontSize: "0.72rem", color: "var(--text-muted)",
+        borderTop: "1px solid var(--border-subtle)",
+      }}>
         AttentionLens v1.0.0 · Local SQLite &amp; Random Forest
       </footer>
     </div>

@@ -1,0 +1,107 @@
+/* ── Off-Track Popup ──────────────────────────────────── */
+
+.offtrack-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: fadeIn 0.25s ease;
+}
+
+.offtrack-modal {
+  width: 380px;
+  max-width: 90vw;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  border-color: rgba(255, 77, 109, 0.2) !important;
+  box-shadow:
+    0 0 60px rgba(255, 77, 109, 0.1),
+    0 24px 48px rgba(0, 0, 0, 0.4);
+  animation: slideUp 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.offtrack-icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: rgba(255, 77, 109, 0.1);
+  color: var(--accent-rose);
+  animation: pulseGlow 2s ease-in-out infinite;
+}
+
+.offtrack-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-family: "Outfit", sans-serif;
+}
+
+.offtrack-desc {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  max-width: 300px;
+}
+
+.offtrack-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 10px 16px;
+  width: 100%;
+}
+
+.offtrack-task, .offtrack-lost-time {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.offtrack-details .highlight {
+  font-weight: 600;
+  color: var(--accent-teal);
+}
+
+.offtrack-details .highlight-red {
+  font-weight: 600;
+  color: var(--accent-rose);
+  text-shadow: 0 0 8px var(--glow-rose);
+}
+
+.offtrack-dismiss-btn {
+  margin-top: 6px;
+  padding: 10px 28px;
+  border: none;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  background: linear-gradient(135deg, var(--accent-teal), var(--accent-cyan));
+  color: #000;
+  box-shadow: 0 4px 16px var(--glow-teal);
+  transition: all 0.2s ease;
+}
+
+.offtrack-dismiss-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 24px var(--glow-teal);
+}
+
+.offtrack-dismiss-btn:active {
+  transform: translateY(0);
+}

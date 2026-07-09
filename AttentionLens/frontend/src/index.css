@@ -2,22 +2,118 @@
 
 @layer base {
   :root {
-    --risk-teal:   #008080;
-    --risk-amber:  #FFBF00;
-    --risk-red:    #FF6347;
+    /* ── Surface palette ─────────────────────────────── */
+    --bg-base:        #0a0a0f;
+    --bg-surface:     #111118;
+    --bg-card:        rgba(17, 17, 26, 0.75);
+    --bg-card-hover:  rgba(24, 24, 38, 0.85);
+    --bg-elevated:    rgba(28, 28, 42, 0.6);
+
+    /* ── Border palette ──────────────────────────────── */
+    --border-subtle:  rgba(255, 255, 255, 0.06);
+    --border-default: rgba(255, 255, 255, 0.08);
+    --border-active:  rgba(255, 255, 255, 0.15);
+
+    /* ── Text palette ────────────────────────────────── */
+    --text-primary:   #f0f0f5;
+    --text-secondary: #a0a0b8;
+    --text-muted:     #5a5a72;
+
+    /* ── Accent colors ───────────────────────────────── */
+    --accent-teal:    #00d4aa;
+    --accent-cyan:    #00b4d8;
+    --accent-amber:   #ffbf00;
+    --accent-rose:    #ff4d6d;
+    --accent-purple:  #a78bfa;
+    --accent-blue:    #60a5fa;
+
+    /* ── State colors ────────────────────────────────── */
+    --color-deep-work:  #00d4aa;
+    --color-pondering:  #60a5fa;
+    --color-leisure:    #ffbf00;
+    --color-meeting:    #a78bfa;
+    --color-idle:       #5a5a72;
+
+    /* ── Risk colors ─────────────────────────────────── */
+    --risk-teal:   #00d4aa;
+    --risk-amber:  #ffbf00;
+    --risk-red:    #ff4d6d;
+
+    /* ── Glow effects ────────────────────────────────── */
+    --glow-teal:   rgba(0, 212, 170, 0.3);
+    --glow-amber:  rgba(255, 191, 0, 0.3);
+    --glow-rose:   rgba(255, 77, 109, 0.3);
+    --glow-purple: rgba(167, 139, 250, 0.2);
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
   body {
-    background: #f5f5f7;
-    color: #1d1d1f;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+    background: var(--bg-base);
+    color: var(--text-primary);
+    font-family: "Inter", "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
-  ::-webkit-scrollbar { width: 5px; }
-  ::-webkit-scrollbar-track { background: #f5f5f7; }
-  ::-webkit-scrollbar-thumb { background: #d1d1d6; border-radius: 4px; }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: "Outfit", "Inter", sans-serif;
+  }
+
+  /* ── Scrollbar ───────────────────────────────────── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg-base); }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+}
+
+/* ── Reusable keyframes ──────────────────────────────── */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 0.6; }
+  50%      { opacity: 1; }
+}
+
+@keyframes shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* ── Glass card utility ──────────────────────────────── */
+.glass-card {
+  background: var(--bg-card);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border-default);
+  border-radius: 16px;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.glass-card:hover {
+  border-color: var(--border-active);
 }

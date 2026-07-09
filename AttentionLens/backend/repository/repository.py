@@ -304,6 +304,447 @@ class DataRepository:
         ).fetchall()
         return [self._row_to_session_dict(row) for row in rows]
 
+    # ── Analytics Aggregations ────────────────────────────────────────────────
+
+    def get_analytics_data(self, days: int = 7) -> dict:
+        """
+        Returns five analytics datasets derived from behavioral_sessions.
+
+        Args:
+            days: Number of days to look back (default 7).
+
+        Returns:
+            Dict with keys: peak_hours, daily_scores, context_switches,
+            weekly_trend, insights.
+        """
+        peak = self._peak_hours(days)
+        daily = self._daily_scores(days)
+        ctx = self._context_switches(days)
+        trend = self._weekly_trend(days)
+        insights = self._compute_insights(days, peak, ctx, trend)
+        return {
+            "peak_hours":       peak,
+            "daily_scores":     daily,
+            "context_switches": ctx,
+            "weekly_trend":     trend,
+            "insights":         insights,
+        }
+
+    def _peak_hours(self, days: int) -> list[dict]:
+        """Groups sessions by hour, returning avg quality and deep work count."""
+        rows = self._conn.execute(
+            """
+            SELECT CAST(strftime('%H', start_time) AS INTEGER) AS hour,
+                   AVG(1.0 - attention_risk_score)              AS quality,
+                   SUM(CASE WHEN calculated_state = 'Deep_Work' THEN 1 ELSE 0 END) AS deep_work_count
+            FROM behavioral_sessions
+            WHERE start_time >= datetime('now', ?)
+            GROUP BY hour
+            ORDER BY hour
+            """,
+            (f"-{days} days",),
+        ).fetchall()
+        return [
+            {"hour": int(r["hour"]), "quality": round(float(r["quality"]), 3),
+             "deep_work_count": int(r["deep_work_count"])}
+            for r in rows
+        ]
+
+    def _daily_scores(self, days: int) -> list[dict]:
+        """Groups sessions by date, returning avg quality and deep work count."""
+        rows = self._conn.execute(
+            """
+            SELECT date(start_time) AS day,
+                   AVG(1.0 - attention_risk_score)              AS quality,
+                   SUM(CASE WHEN calculated_state = 'Deep_Work' THEN 1 ELSE 0 END) AS deep_work_count
+            FROM behavioral_sessions
+            WHERE start_time >= datetime('now', ?)
+            GROUP BY day
+            ORDER BY day
+            """,
+            (f"-{days} days",),
+        ).fetchall()
+        return [
+            {"date": str(r["day"]), "quality": round(float(r["quality"]), 3),
+             "deep_work_count": int(r["deep_work_count"])}
+            for r in rows
+        ]
+
+    def _context_switches(self, days: int) -> list[dict]:
+        """
+        Counts daily category transitions using LAG window function.
+        Flags high-cost switches using DISTANCE_MATRIX from behavior_engine.
+        """
+        from backend.logic.behavior_engine import DISTANCE_MATRIX
+
+        rows = self._conn.execute(
+            """
+            SELECT date(start_time) AS day,
+                   primary_category,
+                   LAG(primary_category) OVER (ORDER BY start_time) AS prev_category
+            FROM behavioral_sessions
+            WHERE start_time >= datetime('now', ?)
+            ORDER BY start_time
+            """,
+            (f"-{days} days",),
+        ).fetchall()
+
+        daily: dict[str, dict] = {}
+        for r in rows:
+            day = str(r["day"])
+            prev = r["prev_category"]
+            curr = str(r["primary_category"])
+            if daily.get(day) is None:
+                daily[day] = {"date": day, "total": 0, "high_cost": 0}
+            if prev is not None and str(prev) != curr:
+                daily[day]["total"] += 1
+                dist = DISTANCE_MATRIX.get((str(prev), curr), 0.5)
+                if dist >= 1.0:
+                    daily[day]["high_cost"] += 1
+
+        return sorted(daily.values(), key=lambda d: d["date"])
+
+    def _weekly_trend(self, days: int) -> dict:
+        """
+        Compares avg daily deep-work minutes: current period vs previous period.
+        Each session is 60 seconds, so deep_work_minutes = count of Deep_Work sessions.
+        """
+        current = self._conn.execute(
+            """
+            SELECT date(start_time) AS day,
+                   SUM(CASE WHEN calculated_state = 'Deep_Work' THEN 1 ELSE 0 END) AS dw_count
+            FROM behavioral_sessions
+            WHERE start_time >= datetime('now', ?)
+            GROUP BY day
+            """,
+            (f"-{days} days",),
+        ).fetchall()
+
+        previous = self._conn.execute(
+            """
+            SELECT date(start_time) AS day,
+                   SUM(CASE WHEN calculated_state = 'Deep_Work' THEN 1 ELSE 0 END) AS dw_count
+            FROM behavioral_sessions
+            WHERE start_time >= datetime('now', ?)
+              AND start_time <  datetime('now', ?)
+            GROUP BY day
+            """,
+            (f"-{days * 2} days", f"-{days} days"),
+        ).fetchall()
+
+        cur_avg = self._avg_daily_minutes(current)
+        prev_avg = self._avg_daily_minutes(previous)
+
+        if prev_avg == 0.0:
+            pct = 0.0 if cur_avg == 0.0 else 100.0
+        else:
+            pct = round(((cur_avg - prev_avg) / prev_avg) * 100.0, 1)
+
+        if pct > 1.0:
+            direction = "improving"
+        elif pct < -1.0:
+            direction = "declining"
+        else:
+            direction = "stable"
+
+        return {
+            "current_avg_minutes":  round(cur_avg, 1),
+            "previous_avg_minutes": round(prev_avg, 1),
+            "percent_change":       pct,
+            "direction":            direction,
+        }
+
+    @staticmethod
+    def _avg_daily_minutes(rows: list) -> float:
+        """Computes average daily deep-work minutes from grouped rows."""
+        if not rows:
+            return 0.0
+        totals = [int(r["dw_count"]) for r in rows]
+        return sum(totals) / len(totals)
+
+    def _compute_insights(
+        self,
+        days: int,
+        peak_hours: list[dict],
+        ctx_switches: list[dict],
+        trend: dict,
+    ) -> dict:
+        """
+        Derives textual insights from analytics data + raw sessions.
+
+        Returns dict with: best_focus_window, worst_focus_window,
+        top_distractors, focus_streak_minutes, tips.
+        """
+        insights: dict = {
+            "best_focus_window": None,
+            "worst_focus_window": None,
+            "top_distractors": [],
+            "focus_streak_minutes": 0,
+            "tips": [],
+        }
+
+        # ── Best / worst focus hours ──────────────────────────────────
+        if peak_hours:
+            active = [h for h in peak_hours if h["deep_work_count"] > 0]
+            if active:
+                best = max(active, key=lambda h: h["quality"])
+                insights["best_focus_window"] = {
+                    "hour": best["hour"],
+                    "quality": best["quality"],
+                    "label": self._format_hour_range(best["hour"]),
+                }
+            worst_candidates = [h for h in peak_hours if h["quality"] < 0.5]
+            if worst_candidates:
+                worst = min(worst_candidates, key=lambda h: h["quality"])
+                insights["worst_focus_window"] = {
+                    "hour": worst["hour"],
+                    "quality": worst["quality"],
+                    "label": self._format_hour_range(worst["hour"]),
+                }
+
+        # ── Top distractor apps ───────────────────────────────────────
+        insights["top_distractors"] = self._top_distractors(days)
+
+        # ── Longest deep work streak ──────────────────────────────────
+        insights["focus_streak_minutes"] = self._longest_streak(days)
+
+        # ── Actionable tips ───────────────────────────────────────────
+        insights["tips"] = self._generate_tips(
+            peak_hours, ctx_switches, trend, insights
+        )
+
+        return insights
+
+    def _top_distractors(self, days: int) -> list[dict]:
+        """Finds the apps/processes most associated with Leisure sessions."""
+        rows = self._conn.execute(
+            """
+            SELECT primary_process,
+                   COUNT(*) AS session_count,
+                   AVG(attention_risk_score) AS avg_risk
+            FROM behavioral_sessions
+            WHERE start_time >= datetime('now', ?)
+              AND primary_category = 'Leisure'
+            GROUP BY primary_process
+            ORDER BY session_count DESC
+            LIMIT 5
+            """,
+            (f"-{days} days",),
+        ).fetchall()
+        return [
+            {
+                "process": str(r["primary_process"]),
+                "session_count": int(r["session_count"]),
+                "avg_risk": round(float(r["avg_risk"]), 2),
+            }
+            for r in rows
+        ]
+
+    def _longest_streak(self, days: int) -> int:
+        """Computes the longest consecutive Deep_Work streak in minutes."""
+        rows = self._conn.execute(
+            """
+            SELECT start_time, end_time, calculated_state
+            FROM behavioral_sessions
+            WHERE start_time >= datetime('now', ?)
+            ORDER BY start_time ASC
+            """,
+            (f"-{days} days",),
+        ).fetchall()
+
+        max_streak = 0
+        current_streak = 0
+        for r in rows:
+            if str(r["calculated_state"]) == "Deep_Work":
+                current_streak += 1
+            else:
+                max_streak = max(max_streak, current_streak)
+                current_streak = 0
+        max_streak = max(max_streak, current_streak)
+        return max_streak  # each session is ~1 minute
+
+    @staticmethod
+    def _format_hour_range(hour: int) -> str:
+        """Formats an hour integer into a human-readable range string."""
+        def fmt(h: int) -> str:
+            if h == 0:
+                return "12 AM"
+            if h < 12:
+                return f"{h} AM"
+            if h == 12:
+                return "12 PM"
+            return f"{h - 12} PM"
+        return f"{fmt(hour)} – {fmt((hour + 1) % 24)}"
+
+    @staticmethod
+    def _generate_tips(
+        peak_hours: list[dict],
+        ctx_switches: list[dict],
+        trend: dict,
+        insights: dict,
+    ) -> list[dict]:
+        """
+        Generates actionable productivity tips based on actual user patterns.
+        Each tip has: icon (emoji), title, body.
+        """
+        tips: list[dict] = []
+
+        # Tip 1: Best focus window recommendation
+        best = insights.get("best_focus_window")
+        if best:
+            tips.append({
+                "icon": "🎯",
+                "title": "Protect Your Peak Hours",
+                "body": f"Your sharpest focus is at {best['label']} "
+                         f"({int(best['quality'] * 100)}% quality). "
+                         f"Block this window for your hardest tasks and "
+                         f"silence notifications.",
+            })
+
+        # Tip 2: Distraction warning window
+        worst = insights.get("worst_focus_window")
+        if worst:
+            tips.append({
+                "icon": "⚡",
+                "title": "Watch Your Distraction Window",
+                "body": f"Focus drops around {worst['label']} "
+                         f"({int(worst['quality'] * 100)}% quality). "
+                         f"Schedule breaks, light tasks, or a walk "
+                         f"during this period.",
+            })
+
+        # Tip 3: Context switching cost
+        if ctx_switches:
+            total_hc = sum(d["high_cost"] for d in ctx_switches)
+            if total_hc > 0:
+                avg_hc = round(total_hc / len(ctx_switches), 1)
+                tips.append({
+                    "icon": "🔄",
+                    "title": "Reduce High-Cost Switches",
+                    "body": f"You average {avg_hc} high-cost context switches/day "
+                             f"(jumping between work tools and leisure). "
+                             f"Each switch costs ~23 minutes to regain deep focus. "
+                             f"Try batching leisure into scheduled breaks.",
+                })
+
+        # Tip 4: Streak encouragement
+        streak = insights.get("focus_streak_minutes", 0)
+        if streak >= 5:
+            tips.append({
+                "icon": "🔥",
+                "title": f"{streak}-Minute Focus Streak",
+                "body": f"Your longest unbroken deep work block this week was "
+                         f"{streak} minutes. Try to beat it — research shows "
+                         f"90-minute focus blocks maximize cognitive performance.",
+            })
+        elif streak > 0:
+            tips.append({
+                "icon": "🌱",
+                "title": "Build Your Focus Muscle",
+                "body": f"Your longest deep work streak is {streak} minutes. "
+                         f"Start with 25-minute Pomodoro blocks and gradually "
+                         f"extend — consistency beats intensity.",
+            })
+
+        # Tip 5: Trend-based motivation
+        direction = trend.get("direction", "stable")
+        pct = abs(trend.get("percent_change", 0))
+        if direction == "improving" and pct > 5:
+            tips.append({
+                "icon": "📈",
+                "title": "Momentum is Building",
+                "body": f"Deep work is up {pct:.0f}% vs last week. "
+                         f"You're building a strong habit — keep your "
+                         f"routine consistent to lock in these gains.",
+            })
+        elif direction == "declining" and pct > 10:
+            tips.append({
+                "icon": "💡",
+                "title": "Time to Reset",
+                "body": f"Deep work dropped {pct:.0f}% from last week. "
+                         f"Consider reviewing your task list, reducing "
+                         f"meeting load, or starting tomorrow with your "
+                         f"most important task first.",
+            })
+
+        # Tip 6: Top distractor specific advice
+        distractors = insights.get("top_distractors", [])
+        if distractors:
+            top = distractors[0]
+            name = top["process"].replace(".exe", "").title()
+            count = top["session_count"]
+            tips.append({
+                "icon": "🛡️",
+                "title": f"{name} is Your Top Distractor",
+                "body": f"{name} appeared in {count} leisure sessions this week. "
+                         f"Consider using website blockers during focus hours "
+                         f"or scheduling specific times for this app.",
+            })
+
+        return tips
+
+    # ── Today Breakdown ────────────────────────────────────────────────────────
+
+    def get_today_breakdown(self) -> dict:
+        """
+        Aggregates today's behavioral_sessions per primary_process.
+
+        For each process returns total_minutes, deep_work_minutes,
+        idle_minutes, and leisure_minutes.  Also computes grand totals
+        and a ``leaked_time`` list (leisure apps sorted descending by minutes).
+
+        Returns:
+            Dict with keys: process_breakdown, total_deep_work_minutes,
+            total_idle_minutes, total_leisure_minutes, leaked_time.
+        """
+        rows = self._conn.execute(
+            """
+            SELECT primary_process,
+                   COUNT(*)                                                       AS total,
+                   SUM(CASE WHEN calculated_state = 'Deep_Work' THEN 1 ELSE 0 END)  AS deep,
+                   SUM(CASE WHEN calculated_state IN ('Idle_Away', 'Unknown')
+                            THEN 1 ELSE 0 END)                                      AS idle,
+                   SUM(CASE WHEN calculated_state = 'Passive_Leisure'
+                            THEN 1 ELSE 0 END)                                      AS leisure
+            FROM behavioral_sessions
+            WHERE date(start_time) = date('now')
+            GROUP BY primary_process
+            ORDER BY total DESC
+            """,
+        ).fetchall()
+
+        breakdown = [self._row_to_breakdown_dict(r) for r in rows]
+
+        total_deep = sum(b["deep_work_minutes"] for b in breakdown)
+        total_idle = sum(b["idle_minutes"] for b in breakdown)
+        total_leisure = sum(b["leisure_minutes"] for b in breakdown)
+
+        leaked = [
+            {"app": b["process"], "minutes": b["leisure_minutes"], "category": "Leisure"}
+            for b in breakdown
+            if b["leisure_minutes"] > 0
+        ]
+        leaked.sort(key=lambda x: x["minutes"], reverse=True)
+
+        return {
+            "process_breakdown": breakdown,
+            "total_deep_work_minutes": total_deep,
+            "total_idle_minutes": total_idle,
+            "total_leisure_minutes": total_leisure,
+            "leaked_time": leaked,
+        }
+
+    @staticmethod
+    def _row_to_breakdown_dict(row: sqlite3.Row) -> dict:
+        """Converts an aggregated breakdown row into a plain dict."""
+        return {
+            "process":           str(row["primary_process"]),
+            "total_minutes":     int(row["total"]),
+            "deep_work_minutes": int(row["deep"]),
+            "idle_minutes":      int(row["idle"]),
+            "leisure_minutes":   int(row["leisure"]),
+        }
+
     # ── Taxonomy ──────────────────────────────────────────────────────────────
 
     def lookup_taxonomy(self, process_or_keyword: str) -> str | None:
