@@ -3,7 +3,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Shield, ChevronDown, BarChart3, LayoutDashboard, ClipboardList } from "lucide-react";
+import { Shield, ChevronDown, BarChart3, LayoutDashboard, ClipboardList, Brain } from "lucide-react";
 import "./Navbar.css";
 
 export function Navbar() {
@@ -24,7 +24,8 @@ export function Navbar() {
 
   const isAnalytics = location.pathname === "/analytics";
   const isBlueprint = location.pathname === "/blueprint";
-  const isFeature = isAnalytics || isBlueprint;
+  const isInsights = location.pathname === "/insights";
+  const isFeature = isAnalytics || isBlueprint || isInsights;
 
   return (
     <header className="navbar">
@@ -78,6 +79,14 @@ export function Navbar() {
                 >
                   <ClipboardList size={14} />
                   Blueprint
+                </Link>
+                <Link
+                  to="/insights"
+                  className={`navbar-dropdown-item ${isInsights ? "active" : ""}`}
+                  onClick={() => setDropdownOpen(false)}
+                >
+                  <Brain size={14} />
+                  Insights
                 </Link>
               </div>
             )}

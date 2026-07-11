@@ -186,6 +186,31 @@ class TodayBreakdownResponse(BaseModel):
     leaked_time:            list[LeakedTimeEntry]
 
 
+class AttentionDNAResponse(BaseModel):
+    peak_focus_hour:          int
+    avg_session_length_minutes: float
+    best_app:                 str
+    worst_app:                str
+    avg_switches_per_hour:    float
+    total_sessions_recorded:  int
+    total_deep_work_hours:    float
+    total_idle_hours:         float
+    focus_consistency_score:  float
+
+
+class RuleLogEntry(BaseModel):
+    timestamp:  str
+    process:    str
+    state:      str
+    risk_score: float
+    category:   str
+
+
+class RuleLogResponse(BaseModel):
+    entries:     list[RuleLogEntry]
+    total_count: int
+
+
 # ── StatusService ──────────────────────────────────────────────────────────────
 
 class StatusService:
@@ -332,6 +357,19 @@ class StatusService:
             leaked_time=[LeakedTimeEntry(**e) for e in raw["leaked_time"]],
         )
 
+    def get_insights(self) -> AttentionDNAResponse:
+        """Delegates to the repository attention DNA aggregation."""
+        data = self._repo.get_attention_dna()
+        return AttentionDNAResponse(**data)
+
+    def get_rule_log(self) -> RuleLogResponse:
+        """Delegates to the repository rule fire log query."""
+        entries = self._repo.get_rule_fire_log(limit=50)
+        return RuleLogResponse(
+            entries=[RuleLogEntry(**e) for e in entries],
+            total_count=len(entries),
+        )
+
     # ── Internal helpers ───────────────────────────────────────────────────────
 
     def _read_metadata(self) -> tuple[int, datetime | None]:
@@ -407,6 +445,14 @@ def _build_app(service: StatusService) -> FastAPI:
     @app.get("/today-breakdown", response_model=TodayBreakdownResponse)
     async def today_breakdown() -> TodayBreakdownResponse:
         return service.get_today_breakdown()
+
+    @app.get("/insights", response_model=AttentionDNAResponse)
+    async def insights() -> AttentionDNAResponse:
+        return service.get_insights()
+
+    @app.get("/rule-log", response_model=RuleLogResponse)
+    async def rule_log() -> RuleLogResponse:
+        return service.get_rule_log()
 
     return app
 

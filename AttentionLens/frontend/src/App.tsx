@@ -13,6 +13,7 @@ import { OffTrackPopup } from "./components/OffTrackPopup/OffTrackPopup";
 import { Navbar } from "./components/Navbar/Navbar";
 import { Analytics } from "./pages/Analytics";
 import { Blueprint } from "./components/Blueprint/Blueprint";
+import { Insights } from "./components/Insights/Insights";
 import { useTasks } from "./hooks/useTasks";
 import { useTaskTracker } from "./hooks/useTaskTracker";
 import { HIGH_RISK_THRESHOLD } from "./constants";
@@ -185,6 +186,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/blueprint" element={<Blueprint />} />
+        <Route path="/insights" element={<Insights />} />
       </Routes>
 
       <footer style={{

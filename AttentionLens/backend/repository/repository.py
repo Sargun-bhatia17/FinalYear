@@ -868,6 +868,247 @@ class DataRepository:
         logger.info("Taxonomy seeded: %d rows from %s", count, seeds_path.name)
         return count
 
+    # ── Attention DNA & Rule Fire Log ─────────────────────────────────────────
+
+    def get_attention_dna(self) -> dict:
+        """
+        Computes an all-time behavioral DNA profile from behavioral_sessions.
+
+        Returns:
+            Dict with keys: peak_focus_hour, avg_session_length_minutes,
+            best_app, worst_app, avg_switches_per_hour,
+            total_sessions_recorded, total_deep_work_hours, total_idle_hours,
+            focus_consistency_score.
+        """
+        total = self._dna_total_sessions()
+        if total == 0:
+            return self._dna_empty()
+
+        peak_hour = self._dna_peak_focus_hour()
+        avg_len = self._dna_avg_session_length()
+        best = self._dna_best_app()
+        worst = self._dna_worst_app()
+        switches = self._dna_avg_switches_per_hour()
+        dw_hours = self._dna_total_deep_work_hours()
+        idle_hours = self._dna_total_idle_hours()
+        consistency = self._dna_focus_consistency()
+
+        return {
+            "peak_focus_hour": peak_hour,
+            "avg_session_length_minutes": round(avg_len, 2),
+            "best_app": best,
+            "worst_app": worst,
+            "avg_switches_per_hour": round(switches, 2),
+            "total_sessions_recorded": total,
+            "total_deep_work_hours": round(dw_hours, 2),
+            "total_idle_hours": round(idle_hours, 2),
+            "focus_consistency_score": round(consistency, 4),
+        }
+
+    def _dna_empty(self) -> dict:
+        """Returns a zeroed-out attention DNA dict when no sessions exist."""
+        return {
+            "peak_focus_hour": 0,
+            "avg_session_length_minutes": 0.0,
+            "best_app": "N/A",
+            "worst_app": "N/A",
+            "avg_switches_per_hour": 0.0,
+            "total_sessions_recorded": 0,
+            "total_deep_work_hours": 0.0,
+            "total_idle_hours": 0.0,
+            "focus_consistency_score": 0.0,
+        }
+
+    def _dna_total_sessions(self) -> int:
+        """Returns total row count in behavioral_sessions."""
+        row = self._conn.execute(
+            "SELECT COUNT(*) FROM behavioral_sessions"
+        ).fetchone()
+        return int(row[0])
+
+    def _dna_peak_focus_hour(self) -> int:
+        """Returns the hour (0-23) with the highest avg (1 - risk_score)."""
+        rows = self._conn.execute(
+            """
+            SELECT CAST(strftime('%H', start_time) AS INTEGER) AS hour,
+                   AVG(1.0 - attention_risk_score) AS avg_focus
+            FROM behavioral_sessions
+            GROUP BY hour
+            ORDER BY avg_focus DESC
+            LIMIT 1
+            """
+        ).fetchall()
+        if not rows:
+            return 0
+        return int(rows[0]["hour"])
+
+    def _dna_avg_session_length(self) -> float:
+        """
+        Computes avg length of consecutive Deep_Work streaks in minutes.
+
+        Each session is ~1 minute; streak length = count of consecutive rows.
+        """
+        rows = self._conn.execute(
+            """
+            SELECT calculated_state
+            FROM behavioral_sessions
+            ORDER BY start_time ASC
+            """
+        ).fetchall()
+
+        streaks: list[int] = []
+        current = 0
+        for r in rows:
+            if str(r["calculated_state"]) == "Deep_Work":
+                current += 1
+            else:
+                if current > 0:
+                    streaks.append(current)
+                current = 0
+        if current > 0:
+            streaks.append(current)
+
+        if not streaks:
+            return 0.0
+        return sum(streaks) / len(streaks)
+
+    def _dna_best_app(self) -> str:
+        """Returns the process with the highest deep_work ratio (min 5 sessions)."""
+        rows = self._conn.execute(
+            """
+            SELECT primary_process,
+                   COUNT(*) AS total,
+                   SUM(CASE WHEN calculated_state = 'Deep_Work' THEN 1 ELSE 0 END) AS dw
+            FROM behavioral_sessions
+            GROUP BY primary_process
+            HAVING total >= 5
+            ORDER BY (CAST(dw AS REAL) / total) DESC
+            LIMIT 1
+            """
+        ).fetchall()
+        if not rows:
+            return "N/A"
+        return str(rows[0]["primary_process"])
+
+    def _dna_worst_app(self) -> str:
+        """Returns the process with the highest (idle + leisure) ratio (min 5 sessions)."""
+        rows = self._conn.execute(
+            """
+            SELECT primary_process,
+                   COUNT(*) AS total,
+                   SUM(CASE WHEN calculated_state IN ('Idle_Away', 'Unknown') THEN 1 ELSE 0 END)
+                       + SUM(CASE WHEN calculated_state = 'Passive_Leisure' THEN 1 ELSE 0 END) AS bad
+            FROM behavioral_sessions
+            WHERE primary_process NOT LIKE '__%%'
+              AND LOWER(primary_process) != 'idle'
+            GROUP BY primary_process
+            HAVING total >= 5
+            ORDER BY (CAST(bad AS REAL) / total) DESC
+            LIMIT 1
+            """
+        ).fetchall()
+        if not rows:
+            return "N/A"
+        return str(rows[0]["primary_process"])
+
+    def _dna_avg_switches_per_hour(self) -> float:
+        """
+        Counts category transitions divided by total tracked hours.
+
+        A switch is any row where primary_category differs from the previous row.
+        """
+        rows = self._conn.execute(
+            """
+            SELECT primary_category,
+                   LAG(primary_category) OVER (ORDER BY start_time) AS prev_cat
+            FROM behavioral_sessions
+            ORDER BY start_time
+            """
+        ).fetchall()
+
+        total_rows = len(rows)
+        if total_rows == 0:
+            return 0.0
+
+        switches = sum(
+            1 for r in rows
+            if r["prev_cat"] is not None and str(r["prev_cat"]) != str(r["primary_category"])
+        )
+        total_hours = total_rows / 60.0  # each session is ~1 minute
+        if total_hours == 0.0:
+            return 0.0
+        return switches / total_hours
+
+    def _dna_total_deep_work_hours(self) -> float:
+        """Returns sum of Deep_Work sessions / 60."""
+        row = self._conn.execute(
+            """
+            SELECT COUNT(*) AS dw
+            FROM behavioral_sessions
+            WHERE calculated_state = 'Deep_Work'
+            """
+        ).fetchone()
+        return int(row["dw"]) / 60.0
+
+    def _dna_total_idle_hours(self) -> float:
+        """Returns sum of Idle sessions / 60."""
+        row = self._conn.execute(
+            """
+            SELECT COUNT(*) AS idle
+            FROM behavioral_sessions
+            WHERE calculated_state IN ('Idle_Away', 'Unknown')
+            """
+        ).fetchone()
+        return int(row["idle"]) / 60.0
+
+    def _dna_focus_consistency(self) -> float:
+        """Returns avg (1 - attention_risk_score) across all sessions, 0.0–1.0."""
+        row = self._conn.execute(
+            "SELECT AVG(1.0 - attention_risk_score) AS consistency FROM behavioral_sessions"
+        ).fetchone()
+        val = row["consistency"]
+        if val is None:
+            return 0.0
+        return float(val)
+
+    def get_rule_fire_log(self, limit: int = 50) -> list[dict]:
+        """
+        Returns the last *limit* sessions where calculated_state is not 'Unknown'.
+
+        Each row is a dict with: timestamp, process, state, risk_score, category.
+        Ordered by start_time descending.
+
+        Args:
+            limit: Maximum rows to return (default 50).
+
+        Returns:
+            List of typed dicts suitable for the rule-fire-log endpoint.
+        """
+        rows = self._conn.execute(
+            """
+            SELECT start_time, primary_process, calculated_state,
+                   attention_risk_score, primary_category
+            FROM behavioral_sessions
+            WHERE calculated_state != 'Unknown'
+            ORDER BY start_time DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+        return [self._row_to_rule_log_dict(r) for r in rows]
+
+    @staticmethod
+    def _row_to_rule_log_dict(row: sqlite3.Row) -> dict:
+        """Converts a rule-fire-log row into a plain typed dict."""
+        return {
+            "timestamp":  str(row["start_time"]),
+            "process":    str(row["primary_process"]),
+            "state":      str(row["calculated_state"]),
+            "risk_score": float(row["attention_risk_score"]),
+            "category":   str(row["primary_category"]),
+        }
+
     # ── Maintenance ───────────────────────────────────────────────────────────
 
     def daily_prune(self, retain_days: int = 30) -> int:

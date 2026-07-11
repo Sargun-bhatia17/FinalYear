@@ -216,3 +216,33 @@ export interface LeakedApp {
   minutes: number;
   category: string;
 }
+
+export interface AttentionDNA {
+  peak_focus_hour: number;
+  avg_session_length_minutes: number;
+  best_app: string;
+  worst_app: string;
+  avg_switches_per_hour: number;
+  total_sessions_recorded: number;
+  total_deep_work_hours: number;
+  total_idle_hours: number;
+  focus_consistency_score: number;
+}
+
+export interface RuleLogEntry {
+  timestamp: string;
+  process: string;
+  state: string;
+  risk_score: number;
+  category: string;
+}
+
+export interface RuleLogResponse {
+  entries: RuleLogEntry[];
+  total_count: number;
+}
+
+export interface InsightsData {
+  dna: AttentionDNA;
+  ruleLog: RuleLogResponse;
+}
