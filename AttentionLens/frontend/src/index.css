@@ -2,37 +2,35 @@
 
 @layer base {
   :root {
-    /* ── Surface palette ─────────────────────────────── */
-    --bg-base:        #0a0a0f;
-    --bg-surface:     #111118;
-    --bg-card:        rgba(17, 17, 26, 0.75);
-    --bg-card-hover:  rgba(24, 24, 38, 0.85);
-    --bg-elevated:    rgba(28, 28, 42, 0.6);
+    /* ── Light Mode Surface palette (Default to Dark for now, toggle via class) ─────────────────────────────── */
+    --bg-base:        #ffffff;
+    --bg-surface:     #f4f5f8;
+    --bg-card:        rgba(255, 255, 255, 0.85);
+    --bg-card-hover:  rgba(255, 255, 255, 0.95);
+    --bg-elevated:    rgba(240, 240, 245, 0.9);
 
-    /* ── Border palette ──────────────────────────────── */
-    --border-subtle:  rgba(255, 255, 255, 0.06);
-    --border-default: rgba(255, 255, 255, 0.08);
-    --border-active:  rgba(255, 255, 255, 0.15);
+    /* ── Light Mode Border palette ──────────────────────────────── */
+    --border-subtle:  rgba(0, 0, 0, 0.05);
+    --border-default: rgba(0, 0, 0, 0.08);
+    --border-active:  rgba(0, 0, 0, 0.15);
 
-    /* ── Text palette ────────────────────────────────── */
-    --text-primary:   #f0f0f5;
-    --text-secondary: #a0a0b8;
-    --text-muted:     #5a5a72;
+    /* ── Light Mode Text palette ────────────────────────────────── */
+    --text-primary:   #1a1a24;
+    --text-secondary: #4a4a5e;
+    --text-muted:     #8a8a9e;
 
-    /* ── Accent colors ───────────────────────────────── */
-    --accent-teal:    #00d4aa;
-    --accent-cyan:    #00b4d8;
-    --accent-amber:   #ffbf00;
+    /* ── Accent colors (Pink Theme) ───────────────────────────────── */
+    --accent-pink:    #ff1493;
+    --accent-teal:    #00d4aa; /* Keep for deep work */
     --accent-rose:    #ff4d6d;
     --accent-purple:  #a78bfa;
-    --accent-blue:    #60a5fa;
 
-    /* ── State colors ────────────────────────────────── */
-    --color-deep-work:  #00d4aa;
+    /* ── State colors (Mobile App Style) ────────────────────────────────── */
+    --color-deep-work:  #00d4aa; /* Green for deep work */
     --color-pondering:  #60a5fa;
     --color-leisure:    #ffbf00;
     --color-meeting:    #a78bfa;
-    --color-idle:       #5a5a72;
+    --color-idle:       #ff4d6d; /* Red/Pink for idle/social */
 
     /* ── Risk colors ─────────────────────────────────── */
     --risk-teal:   #00d4aa;
@@ -40,10 +38,46 @@
     --risk-red:    #ff4d6d;
 
     /* ── Glow effects ────────────────────────────────── */
+    --glow-pink:   rgba(255, 20, 147, 0.3);
     --glow-teal:   rgba(0, 212, 170, 0.3);
     --glow-amber:  rgba(255, 191, 0, 0.3);
     --glow-rose:   rgba(255, 77, 109, 0.3);
-    --glow-purple: rgba(167, 139, 250, 0.2);
+  }
+
+  /* ── Dark Mode Surface palette ─────────────────────────────── */
+  .dark-mode {
+    --bg-base:        #0a0a0f;
+    --bg-surface:     #111118;
+    --bg-card:        rgba(17, 17, 26, 0.75);
+    --bg-card-hover:  rgba(24, 24, 38, 0.85);
+    --bg-elevated:    rgba(28, 28, 42, 0.6);
+
+    --border-subtle:  rgba(255, 255, 255, 0.06);
+    --border-default: rgba(255, 255, 255, 0.08);
+    --border-active:  rgba(255, 255, 255, 0.15);
+
+    --text-primary:   #f0f0f5;
+    --text-secondary: #a0a0b8;
+    --text-muted:     #5a5a72;
+  }
+
+  /* Default to dark mode if preferred */
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light-mode) {
+      --bg-base:        #0a0a0f;
+      --bg-surface:     #111118;
+      --bg-card:        rgba(17, 17, 26, 0.75);
+      --bg-card-hover:  rgba(24, 24, 38, 0.85);
+      --bg-elevated:    rgba(28, 28, 42, 0.6);
+
+      --border-subtle:  rgba(255, 255, 255, 0.06);
+      --border-default: rgba(255, 255, 255, 0.08);
+      --border-active:  rgba(255, 255, 255, 0.15);
+
+      --text-primary:   #f0f0f5;
+      --text-secondary: #a0a0b8;
+      --text-muted:     #5a5a72;
+    }
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -55,6 +89,7 @@
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    transition: background-color 0.3s ease, color 0.3s ease;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -65,11 +100,11 @@
   ::-webkit-scrollbar { width: 6px; }
   ::-webkit-scrollbar-track { background: var(--bg-base); }
   ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(150, 150, 150, 0.3);
     border-radius: 4px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: rgba(150, 150, 150, 0.5);
   }
 }
 
@@ -80,18 +115,18 @@
 }
 
 @keyframes slideUp {
-  from { opacity: 0; transform: translateY(12px); }
+  from { opacity: 0; transform: translateY(16px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes slideDown {
-  from { opacity: 0; transform: translateY(-12px); }
+  from { opacity: 0; transform: translateY(-16px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes pulseGlow {
-  0%, 100% { opacity: 0.6; }
-  50%      { opacity: 1; }
+  0%, 100% { opacity: 0.7; transform: scale(1); }
+  50%      { opacity: 1; transform: scale(1.02); }
 }
 
 @keyframes shimmer {
@@ -107,13 +142,16 @@
 /* ── Glass card utility ──────────────────────────────── */
 .glass-card {
   background: var(--bg-card);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
   border: 1px solid var(--border-default);
-  border-radius: 16px;
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  border-radius: 20px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
 }
 
 .glass-card:hover {
   border-color: var(--border-active);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
 }

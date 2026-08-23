@@ -37,13 +37,13 @@
 }
 
 .dashboard-header-icon {
-  color: var(--accent-teal);
-  filter: drop-shadow(0 0 4px var(--glow-teal));
+  color: var(--accent-pink);
+  filter: drop-shadow(0 0 4px var(--glow-pink));
 }
 
 .dashboard-title {
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 700;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 1.5px;
@@ -51,15 +51,15 @@
 
 .dashboard-quality-badge {
   margin-left: auto;
-  font-size: 0.6rem;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 10px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 12px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  background: rgba(0, 212, 170, 0.1);
-  color: var(--accent-teal);
-  border: 1px solid rgba(0, 212, 170, 0.2);
+  background: rgba(255, 20, 147, 0.1);
+  color: var(--accent-pink);
+  border: 1px solid rgba(255, 20, 147, 0.2);
 }
 
 .dashboard-quality-badge[data-quality="INSUFFICIENT"] {

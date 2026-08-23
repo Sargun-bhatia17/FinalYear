@@ -7,12 +7,12 @@ import type { TimelineProps, SessionBlock } from "../../types";
 import "./Timeline.css";
 
 const STATE_COLORS: Record<string, string> = {
-  Deep_Work:       "#00d4aa",
-  Pondering:       "#60a5fa",
-  Passive_Leisure: "#ffbf00",
-  Active_Meeting:  "#a78bfa",
-  Idle_Away:       "#5a5a72",
-  Unknown:         "#3a3a4a",
+  Deep_Work:       "var(--color-deep-work)",
+  Pondering:       "var(--color-pondering)",
+  Passive_Leisure: "var(--color-leisure)",
+  Active_Meeting:  "var(--color-meeting)",
+  Idle_Away:       "var(--color-idle)",
+  Unknown:         "var(--text-muted)",
 };
 
 const STATE_LABELS: Record<string, string> = {

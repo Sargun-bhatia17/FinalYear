@@ -4,7 +4,7 @@ import time
 
 from backend.config.settings import settings
 from backend.repository.repository import DataRepository
-from backend.repository.models import SessionRecord, VALID_STATES
+from backend.repository.models import SessionRecord, VALID_STATES, ModelNotTrainedError
 from backend.logic.rule_engine import PONDERING_SOFT_ALERT_MIN
 from backend.tracker.tracker import Tracker, RawEventSnapshot
 from backend.logic.behavior_engine import (
@@ -212,7 +212,10 @@ class MainApp:
             feat_vector.time_of_day
         ], dtype=np.float32)
 
-        ml_state, ml_risk = self.classifier.predict(classifier_input)
+        try:
+            ml_state, ml_risk = self.classifier.predict(classifier_input)
+        except ModelNotTrainedError:
+            ml_state, ml_risk = "Unknown", 0.5
 
         final_state, final_risk = self.fusion_engine.fuse_scores(
             ml_predicted_state=ml_state,

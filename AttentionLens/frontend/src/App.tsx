@@ -2,16 +2,14 @@
 // Root component. Renders Navbar + routed pages. No business logic here.
 import { useRef } from "react";
 import { Routes, Route } from "react-router-dom";
-import { Zap } from "lucide-react";
+import { Zap, Settings as SettingsIcon, BrainCircuit } from "lucide-react";
 import { useLiveStatus, useDailySummary, useHealth } from "./api/hooks";
 import { Dashboard } from "./components/Dashboard/Dashboard";
-import { Timeline } from "./components/Timeline/Timeline";
 import { AlertBanner } from "./components/AlertBanner/AlertBanner";
 import { ModelStatus } from "./components/ModelStatus/ModelStatus";
 import { TaskPanel } from "./components/TaskPanel/TaskPanel";
 import { OffTrackPopup } from "./components/OffTrackPopup/OffTrackPopup";
 import { Navbar } from "./components/Navbar/Navbar";
-import { Analytics } from "./pages/Analytics";
 import { Blueprint } from "./components/Blueprint/Blueprint";
 import { Insights } from "./components/Insights/Insights";
 import { useTasks } from "./hooks/useTasks";
@@ -20,7 +18,7 @@ import { HIGH_RISK_THRESHOLD } from "./constants";
 import "./index.css";
 import "./App.css";
 
-// ── Home page (existing dashboard) ──────────────────────────────────────────
+// ── Home page (Dashboard) ──────────────────────────────────────────
 
 function Home() {
   const { data: status, isLoading, isError } = useLiveStatus();
@@ -73,7 +71,7 @@ function Home() {
           <div style={{
             width: "40px", height: "40px",
             border: "2px solid var(--border-default)",
-            borderTopColor: "var(--accent-teal)",
+            borderTopColor: "var(--accent-pink)",
             borderRadius: "50%",
             animation: "spin 0.8s linear infinite",
           }} />
@@ -94,84 +92,128 @@ function Home() {
         onDismiss={dismissOffTrack}
       />
 
-      <main style={{ maxWidth: "1200px", margin: "0 auto", padding: "20px 24px" }}>
-        <AlertBanner risk={risk}
-          alert={status ? { actionable_prompt: "High attention risk detected.",
-            suggested_action: "Consider a short break or switching tasks." } : null}
-          sinceMs={sinceMs} />
-
-        {/* Two-column layout */}
+      <main style={{ maxWidth: "1200px", margin: "0 auto", padding: "20px 24px", position: "relative" }}>
+        
+        {/* Decorative background glow */}
         <div style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 340px",
-          gap: "16px",
-          alignItems: "start",
-        }}>
-          {/* Left column */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-            <Dashboard
-              status={status}
-              isLoading={isLoading}
-              activeTaskName={activeTask?.name}
-              activeTaskStatus={activeTask ? taskStatuses[activeTask.id] : undefined}
-              isCountingDeepWork={!!activeTask && status?.current_state === "Deep_Work"}
-            />
-            <Timeline sessions={summary?.sessions ?? []} />
+          position: "absolute", top: "-100px", left: "20%", width: "400px", height: "400px",
+          background: "radial-gradient(circle, var(--glow-pink) 0%, transparent 70%)",
+          filter: "blur(60px)", zIndex: 0, opacity: 0.5, pointerEvents: "none"
+        }} />
 
-            {/* Stats row */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-              <ModelStatus health={health} summary={summary} />
+        <div style={{ position: "relative", zIndex: 1 }}>
+          <AlertBanner risk={risk}
+            alert={status ? { actionable_prompt: "High attention risk detected.",
+              suggested_action: "Consider a short break or switching tasks." } : null}
+            sinceMs={sinceMs} />
 
-              {/* Today's Summary card */}
-              <div className="glass-card" style={{ padding: "1.5rem", animation: "slideUp 0.4s ease 0.25s both" }}>
-                <h2 style={{
-                  fontSize: "0.7rem", fontWeight: 600, color: "var(--text-muted)",
-                  textTransform: "uppercase", letterSpacing: "1.5px", marginBottom: "1.25rem",
-                  fontFamily: "Outfit, sans-serif",
-                }}>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-                    <Zap size={14} style={{ color: "var(--accent-teal)", filter: "drop-shadow(0 0 4px var(--glow-teal))" }} />
-                    Today
-                  </span>
-                </h2>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-                  {[
-                    { label: "Deep Work", value: `${summary?.deep_work_minutes ?? 0}`, unit: "min", color: "var(--accent-teal)", glow: "var(--glow-teal)" },
-                    { label: "Idle", value: `${summary?.idle_minutes ?? 0}`, unit: "min", color: "var(--text-muted)", glow: "none" },
-                  ].map(({ label, value, unit, color, glow }) => (
-                    <div key={label}>
-                      <p style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginBottom: "6px" }}>{label}</p>
-                      <p style={{
-                        fontSize: "1.8rem", fontWeight: 700,
-                        fontFamily: "Outfit, sans-serif",
-                        color, textShadow: glow !== "none" ? `0 0 20px ${glow}` : undefined,
-                        lineHeight: 1,
-                      }}>
-                        {value}
-                        <span style={{ fontSize: "0.65rem", fontWeight: 400, color: "var(--text-muted)", marginLeft: "4px" }}>{unit}</span>
-                      </p>
-                    </div>
-                  ))}
+          {/* Two-column layout */}
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 360px",
+            gap: "24px",
+            alignItems: "start",
+          }}>
+            {/* Left column */}
+            <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+              <Dashboard
+                status={status}
+                isLoading={isLoading}
+                activeTaskName={activeTask?.name}
+                activeTaskStatus={activeTask ? taskStatuses[activeTask.id] : undefined}
+                isCountingDeepWork={!!activeTask && status?.current_state === "Deep_Work"}
+              />
+
+              {/* Stats row */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px" }}>
+                <ModelStatus health={health} summary={summary} />
+
+                {/* Today's Summary card */}
+                <div className="glass-card" style={{ padding: "1.5rem", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                  <h2 style={{
+                    fontSize: "0.85rem", fontWeight: 600, color: "var(--text-secondary)",
+                    textTransform: "uppercase", letterSpacing: "1px", marginBottom: "1.25rem",
+                  }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                      <Zap size={16} style={{ color: "var(--accent-pink)", filter: "drop-shadow(0 0 6px var(--glow-pink))" }} />
+                      Today's Summary
+                    </span>
+                  </h2>
+                  <div style={{ display: "flex", justifyContent: "space-around", alignItems: "center" }}>
+                    {[
+                      { label: "Deep Work", value: `${summary?.deep_work_minutes ?? 0}`, unit: "m", color: "var(--color-deep-work)" },
+                      { label: "Idle / Distracted", value: `${summary?.idle_minutes ?? 0}`, unit: "m", color: "var(--color-idle)" },
+                    ].map(({ label, value, unit, color }) => (
+                      <div key={label} style={{ textAlign: "center" }}>
+                        <p style={{
+                          fontSize: "2.5rem", fontWeight: 700,
+                          color, lineHeight: 1, marginBottom: "8px"
+                        }}>
+                          {value}
+                          <span style={{ fontSize: "1rem", fontWeight: 500, color: "var(--text-muted)", marginLeft: "2px" }}>{unit}</span>
+                        </p>
+                        <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", fontWeight: 500 }}>{label}</p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Right column — Task Panel */}
-          <div style={{ position: "sticky", top: "68px" }}>
-            <TaskPanel
-              tasks={tasks}
-              activeTaskId={activeTask?.id ?? null}
-              taskStatuses={taskStatuses}
-              onAddTask={addTask}
-              onRemoveTask={removeTask}
-              onToggleComplete={toggleComplete}
-              onSetActiveTask={setActiveTask}
-            />
+            {/* Right column — Task Panel */}
+            <div style={{ position: "sticky", top: "100px" }}>
+              <TaskPanel
+                tasks={tasks}
+                activeTaskId={activeTask?.id ?? null}
+                taskStatuses={taskStatuses}
+                onAddTask={addTask}
+                onRemoveTask={removeTask}
+                onToggleComplete={toggleComplete}
+                onSetActiveTask={setActiveTask}
+              />
+            </div>
           </div>
         </div>
       </main>
     </>
+  );
+}
+
+// ── Settings page ──────────────────────────────────────────
+
+function SettingsPage() {
+  const { data: health } = useHealth();
+  return (
+    <main style={{ maxWidth: "800px", margin: "40px auto", padding: "0 24px" }}>
+      <div className="glass-card" style={{ padding: "2rem" }}>
+        <h1 style={{ fontSize: "1.5rem", fontWeight: 700, display: "flex", alignItems: "center", gap: "10px", marginBottom: "1.5rem" }}>
+          <SettingsIcon size={24} style={{ color: "var(--accent-pink)" }} />
+          Settings
+        </h1>
+        <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+          <div style={{ borderBottom: "1px solid var(--border-subtle)", paddingBottom: "15px" }}>
+            <h3 style={{ fontSize: "1rem", fontWeight: 600, marginBottom: "8px" }}>System Status</h3>
+            <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>
+              Engine Connection: <span style={{ color: health?.status === "ok" ? "var(--color-deep-work)" : "var(--color-idle)", fontWeight: 600 }}>
+                {health?.status === "ok" ? "Connected" : "Disconnected"}
+              </span>
+            </p>
+          </div>
+          <div>
+            <h3 style={{ fontSize: "1rem", fontWeight: 600, marginBottom: "8px", display: "flex", alignItems: "center", gap: "6px" }}>
+              <BrainCircuit size={16} style={{ color: "var(--accent-pink)" }} />
+              ML Predictor Mode
+            </h3>
+            <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginBottom: "12px" }}>
+              The engine automatically trains on your local window activity patterns to predict focus risk scores.
+            </p>
+            <div style={{ background: "var(--bg-surface)", padding: "12px 16px", borderRadius: "10px", fontSize: "0.8rem", color: "var(--text-muted)" }}>
+              Current training threshold: 50 sessions required for background training.
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
   );
 }
 
@@ -184,13 +226,13 @@ export default function App() {
 
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/analytics" element={<Analytics />} />
-        <Route path="/blueprint" element={<Blueprint />} />
+        <Route path="/statement" element={<Blueprint />} />
         <Route path="/insights" element={<Insights />} />
+        <Route path="/settings" element={<SettingsPage />} />
       </Routes>
 
       <footer style={{
-        maxWidth: "1200px", margin: "0 auto",
+        maxWidth: "1200px", margin: "40px auto 0 auto",
         padding: "20px 24px", textAlign: "center",
         fontSize: "0.72rem", color: "var(--text-muted)",
         borderTop: "1px solid var(--border-subtle)",
